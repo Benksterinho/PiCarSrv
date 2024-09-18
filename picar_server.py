@@ -3,85 +3,109 @@
 import socket
 from lib_drive_controler import DriveControl
 from lib_l298nh_bridge import L298N_motor
+from threading import Thread
+from threading import Event
+from sense_hat import SenseHat
 
-# Parameters for the socket server
-host = "192.168.10.1"
-port = 54321
-header_size = 6
-buffer_size = 10
+def sense_hat_text():
+    sense = SenseHat()
+    sense.rotation = 270
+    orange = (236, 102, 2)
+    petrol = (0, 153, 153)
+    while run_event.is_set():
+        sense.show_message("SHS IT rocks!!!", text_colour=petrol, back_colour=orange, scroll_speed=0.07)
 
-# Channels on the PCA9685 connected to the L298N
-pca_channel_left = 1
-pca_channel_right = 0 
 
-#GPIO Pins connected to the L298N
-in_left_1 = 6
-in_left_2 = 13
-in_right_1 = 19
-in_right_2 = 26
+try:
+    text_thread = Thread(target=sense_hat_text)
+    run_event = Event()
+    run_event.set()
+    text_thread.start()
 
-# Create  motors instance and intitial speed 
-motors = L298N_motor(pca_channel_left, in_left_1, in_left_2, pca_channel_right, in_right_1, in_right_2)
-master_speed = 50
-# Create DriveControl instance
-dc = DriveControl(motors, master_speed) 
+    # Parameters for the socket server
+    host = "192.168.10.1"
+    port = 54321
+    header_size = 6
+    buffer_size = 10
 
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-    s.bind((host, port))
-    s.listen()
+    # Channels on the PCA9685 connected to the L298N
+    pca_channel_left = 1
+    pca_channel_right = 0 
 
-    while True:
-        print("Listen for connection")
-        conn, addr = s.accept()
+    #GPIO Pins connected to the L298N
+    in_left_1 = 6
+    in_left_2 = 13
+    in_right_1 = 19
+    in_right_2 = 26
 
-        with conn:
-            print(f"Connection established from {addr}")
-            full_message = ''
-            new_message = True
-            while True:
-                message = conn.recv(buffer_size)
-                if not message:
-                     break
+    # Create  motors instance and intitial speed 
+    motors = L298N_motor(pca_channel_left, in_left_1, in_left_2, pca_channel_right, in_right_1, in_right_2)
+    master_speed = 50
+    # Create DriveControl instance
+    dc = DriveControl(motors, master_speed) 
 
-                if new_message:
-                    message_length = int(message[:header_size])
-                    new_message = False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, port))
+        s.listen()
 
-                full_message += message.decode("utf-8")
+        while True:
+            print("Listen for connection")
+            conn, addr = s.accept()
 
-                if len(full_message)-header_size == message_length:
-                    command = full_message[header_size:]
-                    print(f"Received command: {command}")
-                    match command.upper():
-                        case "IDLE":
-                            dc.input_idle()
+            with conn:
+                print(f"Connection established from {addr}")
+                full_message = ''
+                new_message = True
+                while True:
+                    message = conn.recv(buffer_size)
+                    if not message:
+                         break
 
-                        case "FORWARD":
-                            dc.input_forward()
+                    if new_message:
+                        message_length = int(message[:header_size])
+                        new_message = False
 
-                        case "FORWARD_RIGHT":
-                            dc.input_forward_right()
+                    full_message += message.decode("utf-8")
 
-                        case "FORWARD_LEFT":
-                            dc.input_forward_left()
+                    if len(full_message)-header_size == message_length:
+                        command = full_message[header_size:]
+                        print(f"Received command: {command}")
+                        match command.upper():
+                            case "IDLE":
+                                dc.input_idle()
 
-                        case "BACKWARD":
-                            dc.input_backward()
+                            case "FORWARD":
+                                dc.input_forward()
 
-                        case "BACKWARD_LEFT":
-                            dc.input_backward_left()
+                            case "FORWARD_RIGHT":
+                                dc.input_forward_right()
 
-                        case "BACKWARD_RIGHT":
-                            dc.input_backward_right()
+                            case "FORWARD_LEFT":
+                                dc.input_forward_left()
 
-                        case "RIGHT":
-                            dc.input_right()
+                            case "BACKWARD":
+                                dc.input_backward()
 
-                        case "LEFT":
-                            dc.input_left()
+                            case "BACKWARD_LEFT":
+                                dc.input_backward_left()
 
-                        case _:
-                            pass
+                            case "BACKWARD_RIGHT":
+                                dc.input_backward_right()
 
-                    new_message = True
-                    full_message = ''
+                            case "RIGHT":
+                                dc.input_right()
+
+                            case "LEFT":
+                                dc.input_left()
+
+                            case _:
+                                pass
+
+                        new_message = True
+                        full_message = ''
+
+except (KeyboardInterrupt, SystemExit):
+    run_event.clear()
+    text_thread.join()
+    sense = SenseHat()
+    sense.clear()
