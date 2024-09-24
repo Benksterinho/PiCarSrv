@@ -23,7 +23,8 @@ try:
     text_thread.start()
 
     # Parameters for the socket server
-    host = "192.168.10.1"
+#    host = "192.168.10.1"
+    host = "192.168.178.60"
     port = 54321
     header_size = 6
     buffer_size = 10
@@ -105,6 +106,7 @@ try:
                         full_message = ''
 
 except (KeyboardInterrupt, SystemExit):
+    print("Graceful shutdown initiated")
     run_event.clear()
     text_thread.join()
     sense = SenseHat()
